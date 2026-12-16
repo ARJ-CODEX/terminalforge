@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TerminalForge</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <button id="hamburger" class="icon-btn" aria-label="Open navigation menu" aria-expanded="false" aria-controls="drawer">☰</button>
+  <button id="backBtn" class="btn ghost small" aria-label="Go back to the previous view" disabled>← Back</button>
+  <img src="icon-192.png" alt="" class="logo">
+  <div class="titles"><h1>TerminalForge</h1><p>Linux terminal toolkit by A.R.J</p></div>
+  <div class="top-actions">
+    <button id="refreshBtn" class="btn ghost">Refresh</button>
+  </div>
+</header>
+
+<nav id="drawer" class="drawer" aria-label="Main navigation" hidden>
+  <div class="drawer-head"><span>TerminalForge</span>
+    <button id="drawerClose" class="icon-btn" aria-label="Close navigation menu">✕</button></div>
+  <button class="nav-item" data-view="overview">Overview</button>
+  <button class="nav-item" data-view="terminals">Terminals &amp; Shells</button>
+  <button class="nav-item" data-view="profiles">Profiles</button>
+  <button class="nav-item" data-view="aliases">Aliases</button>
+  <button class="nav-item" data-view="prompts">Prompt Presets</button>
+  <button class="nav-item" data-view="history">History</button>
+  <button class="nav-item" data-view="environment">Environment</button>
+  <button class="nav-item" data-view="appearance">Fonts &amp; Colours</button>
+  <button class="nav-item" data-view="guide">Guide</button>
+  <button class="nav-item" data-view="settings">Settings</button>
+  <button class="nav-item" data-view="pro">Pro &amp; Support</button>
+  <p class="drawer-foot">FORGE · A.R.J<br>Version 1.0.0 · Offline</p>
+</nav>
+<div id="scrim" class="scrim" hidden></div>
+
+<main id="main" tabindex="-1">
+  <section id="view-overview" class="view">
+    <div class="cards" id="statCards"><p class="muted">Loading…</p></div>
+    <div class="grid2">
+      <div class="panel"><h2>Installed shells</h2><div id="shellSummary"><p class="muted">Loading…</p></div>
+        <button class="btn ghost small" data-goto="terminals">All terminals &amp; shells</button></div>
+      <div class="panel"><h2>Profile files</h2><div id="profileSummary"><p class="muted">Loading…</p></div>
+        <button class="btn ghost small" data-goto="profiles">Open profiles</button></div>
+    </div>
+    <div class="panel"><h2>Safety model</h2>
+      <p>TerminalForge reads your terminal setup locally and changes nothing without an exact
+        preview, a typed confirmation, and a timestamped backup written first. Profile files are
+        never executed, writes stay inside your home directory, and the app makes no network
+        connections.</p></div>
+  </section>
+
+  <section id="view-terminals" class="view" hidden>
+    <div class="panel"><div class="panel-head"><h2>Shells</h2><span class="muted" id="shellCount"></span></div>
+      <div id="shellList"><p class="muted">Loading…</p></div></div>
+    <div class="panel"><div class="panel-head"><h2>Terminal emulators</h2><span class="muted" id="termCount"></span></div>
+      <div id="termList"><p class="muted">Loading…</p></div>
+      <p class="muted small">Detection is read-only. Versions come from each program's own version
+        flag where one is safe to run; otherwise only the path is shown.</p></div>
+    <div class="panel"><h2>Login shells (/etc/shells)</h2><div id="etcShells"></div></div>
+  </section>
+
+  <section id="view-profiles" class="view" hidden>
+    <div class="panel">
+      <div class="panel-head"><h2>Shell profile viewer</h2><span class="muted" id="profileMeta"></span></div>
+      <div class="row-gap wrap">
+        <label class="sr" for="profileSelect">Profile file</label>
+        <select id="profileSelect" aria-label="Profile file"></select>
+        <button class="btn ghost small" id="profileReload">Reload</button>
+      </div>
+      <div id="profileError" class="tool-result" role="status"></div>
+      <pre class="code" id="profileText" aria-label="Profile file contents"></pre>
+      <p class="muted small">Read-only view. This file is never executed by TerminalForge.</p>
+    </div>
+    <div class="panel"><h2>Environment lines in this file</h2><div id="envLines"></div>
+      <h3>Set an environment line</h3>
+      <div class="row-gap wrap">
+        <input id="envName" type="text" placeholder="NAME (uppercase)" aria-label="Variable name" autocomplete="off" spellcheck="false">
+        <input id="envValue" type="text" placeholder="value" aria-label="Variable value" autocomplete="off" spellcheck="false">
+        <button class="btn primary" id="envPlanBtn">Preview change</button>
+      </div>
+      <p class="muted small">Values with command substitution are refused. A backup is written
+        before any change, after you confirm the exact preview.</p>
+    </div>
+  </section>
+
+  <section id="view-aliases" class="view" hidden>
+    <div class="panel">
+      <div class="panel-head"><h2>Aliases</h2><span class="muted" id="aliasCount"></span></div>
+      <div class="row-gap wrap">
+        <label class="sr" for="aliasProfile">Profile file for aliases</label>
+        <select id="aliasProfile" aria-label="Profile file for aliases"></select>
+        <input id="aliasSearch" type="search" placeholder="Search aliases" aria-label="Search aliases">
+      </div>
+      <div id="aliasList"><p class="muted">Loading…</p></div>
+    </div>
+    <div class="panel"><h2>Add an alias</h2>
+      <div class="row-gap wrap">
+        <input id="aliasName" type="text" placeholder="name (for example ll)" aria-label="Alias name" autocomplete="off" spellcheck="false">
+        <input id="aliasCommand" type="text" placeholder="command (for example ls -la)" aria-label="Alias command" autocomplete="off" spellcheck="false">
+        <button class="btn primary" id="aliasPlanBtn">Preview change</button>
+      </div>
+      <p class="muted small">The exact line, backup and confirmation are shown before anything is
+        written. New aliases work in newly opened shells.</p>
+    </div>
+  </section>
+
+  <section id="view-prompts" class="view" hidden>
+    <div class="panel"><h2>Prompt presets</h2>
+      <p class="muted small">Copy a PS1 string and paste it into your profile yourself, or try it
+        for one session first. TerminalForge never installs a prompt for you.</p>
+      <div id="promptList"></div></div>
+  </section>
+
+  <section id="view-history" class="view" hidden>
+    <div id="historyBody"><p class="muted">Loading…</p></div>
+    <div class="panel"><h2>Privacy</h2>
+      <p>History is counted locally on this device only. Nothing is uploaded, and the app has no
+        network access. Clearing a history file requires an exact preview, a backup, and typing
+        CLEAR HISTORY. A shell that is still running may write its in-memory history back when it
+        exits.</p></div>
+  </section>
+
+  <section id="view-environment" class="view" hidden>
+    <div class="panel"><h2>Environment summary</h2>
+      <p class="muted small">Only an allowlist of terminal-related variables is shown.
+        Secret-looking variables are counted, never displayed.</p>
+      <div id="envSummary"></div></div>
+    <div class="panel"><h2>PATH entries</h2><div id="pathList"></div></div>
+  </section>
+
+  <section id="view-appearance" class="view" hidden>
+    <div class="panel"><h2>Terminal preview</h2>
+      <div id="termMock" class="term-mock" aria-label="Terminal appearance preview"></div>
+      <div class="row-gap wrap">
+        <label for="fontSelect">Font</label>
+        <select id="fontSelect" aria-label="Preview font"></select>
+        <label for="fontSize">Size <span id="fontSizeVal"></span></label>
+        <input id="fontSize" type="range" min="11" max="28" step="1" aria-label="Preview font size">
+      </div>
+      <p class="muted small" id="fontNote"></p>
+    </div>
+    <div class="panel"><h2>Colour schemes</h2><div id="schemeGrid" class="scheme-grid"></div>
+      <p class="muted small">Select a scheme to preview it above. Copy gives you the colours as
+        text to apply in your terminal settings yourself; TerminalForge does not modify terminal
+        configuration files.</p></div>
+  </section>
+
+  <section id="view-guide" class="view" hidden>
+    <div class="panel"><h2>Guide</h2><div id="guideBody"></div></div>
+  </section>
+
+  <section id="view-settings" class="view" hidden>
+    <div class="panel"><h2>Settings</h2>
+      <label class="check block"><input type="checkbox" id="optMotion"> Reduce motion</label>
+      <div class="row-gap wrap">
+        <label for="optProfile">Default profile file</label>
+        <select id="optProfile" aria-label="Default profile file"></select>
+      </div>
+      <p class="muted small">Settings are stored only on this device. TerminalForge works fully
+        offline and sends no data anywhere.</p>
+      <button class="btn primary" id="saveSettings">Save settings</button>
+      <span id="settingsMsg" role="status"></span></div>
+  </section>
+
+  <section id="view-pro" class="view" hidden>
+    <div class="panel"><h2>Pro &amp; Support</h2>
+      <p>TerminalForge is fully usable in this release. A Pro tier and sponsorship path are planned
+        architecture only: there is no checkout, no wallet address, and nothing to pay here yet.</p>
+      <p class="muted">When A.R.J publishes official Pro or sponsor details, they will appear in an
+        update and in the project repository. Do not send payment to any address claiming to
+        represent TerminalForge unless it is published there.</p>
+      <button class="btn ghost" id="githubBtn">Open A.R.J on GitHub</button></div>
+  </section>
+</main>
+
+<div id="modalWrap" class="modal-wrap" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <h2 id="modalTitle">Confirm change</h2>
+    <div id="modalBody"></div>
+    <div class="row-gap wrap">
+      <input id="modalConfirm" type="text" aria-label="Type the confirmation phrase" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="row-gap wrap end">
+      <button class="btn ghost" id="modalCancel">Cancel</button>
+      <button class="btn danger" id="modalApply">Apply change</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="guide.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
