@@ -17,9 +17,12 @@ html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
 .top-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .icon-btn{background:var(--surface2);color:var(--gold2);border:1px solid var(--line);
   width:44px;height:44px;border-radius:10px;font-size:20px;cursor:pointer}
+/* Overflow audit 2026-12-17: controls must never size to their longest
+   option/label and widen the panel or page. */
 select,input[type=search],input[type=number]{background:var(--surface2);color:var(--text);
-  border:1px solid var(--line);border-radius:9px;padding:10px 12px;font-size:15px;min-height:44px}
-input[type=search]{flex:1;min-width:220px}
+  border:1px solid var(--line);border-radius:9px;padding:10px 12px;font-size:15px;min-height:44px;
+  max-width:100%;min-width:0}
+input[type=search]{flex:1;min-width:min(220px,100%)}
 .btn{border:1px solid var(--line);background:var(--surface2);color:var(--text);
   padding:10px 16px;border-radius:10px;font-size:15px;cursor:pointer;min-height:44px;
   transition:transform .15s ease,background .15s ease,border-color .15s ease}
@@ -139,7 +142,7 @@ input[type=number]{width:84px}
 @media(max-width:560px){.kv{grid-template-columns:1fr}.kv dt{margin-top:6px}
   .titles p{display:none}.logo{width:36px;height:36px}}
 /* Card values such as IPv4 addresses should not wrap mid-address. */
-.cards{grid-template-columns:repeat(auto-fit,minmax(184px,1fr))}
+.cards{grid-template-columns:repeat(auto-fit,minmax(min(184px,100%),1fr))}
 .card .value{font-size:27px;overflow-wrap:normal;word-break:keep-all}
 /* TerminalForge additions by A.R.J */
 textarea{background:var(--surface2);color:var(--text);border:1px solid var(--line);
@@ -154,13 +157,16 @@ pre.code.wrap{white-space:pre-wrap;overflow-wrap:anywhere}
   overflow-wrap:anywhere;white-space:pre-wrap}
 .swatches{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
 .swatch{width:34px;height:34px;border-radius:8px;border:1px solid var(--line)}
-.scheme-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.scheme-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:14px}
 .scheme-card{background:linear-gradient(160deg,var(--surface2),var(--surface));
   border:1px solid var(--line);border-radius:var(--radius);padding:16px;min-width:0}
 .scheme-card.selected{border-color:var(--gold)}
-.bar-row{display:grid;grid-template-columns:minmax(90px,170px) 1fr 64px;gap:10px;
+/* Overflow audit 2026-12-17: the count column grows with big numbers
+   instead of letting them spill out of the panel. */
+.bar-row{display:grid;grid-template-columns:minmax(90px,170px) 1fr minmax(64px,auto);gap:10px;
   align-items:center;margin:7px 0}
+.bar-row>span:last-child{text-align:right;overflow-wrap:anywhere}
 .bar-row .cmd{font-family:ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
 input[type=range]{accent-color:var(--gold);min-height:44px}
 .modal .code{max-height:220px}
-@media(max-width:560px){.bar-row{grid-template-columns:minmax(70px,110px) 1fr 52px}}
+@media(max-width:560px){.bar-row{grid-template-columns:minmax(70px,110px) 1fr minmax(52px,auto)}}

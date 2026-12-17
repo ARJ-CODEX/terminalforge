@@ -137,6 +137,8 @@ function renderDetect() {
     etc.appendChild(el('p', 'muted', '/etc/shells could not be read or lists no shells.'));
   }
   for (const s of d.etcShells) etc.appendChild(listRow(s, '', '', ''));
+  if (d.etcShellsTruncated) etc.appendChild(el('p', 'muted small',
+    'Showing first ' + fmt(d.etcShells.length) + ' of ' + fmt(d.etcShellsTotal) + ' shells (list truncated).'));
 
   const env = d.environment;
   const envSummary = $('envSummary');
@@ -144,7 +146,7 @@ function renderDetect() {
   const dl = el('dl', 'kv');
   for (const item of env.shown) {
     dl.appendChild(el('dt', '', item.name));
-    dl.appendChild(el('dd', 'addr', item.value));
+    dl.appendChild(el('dd', 'addr', item.value + (item.truncated ? ' … (truncated)' : '')));
   }
   envSummary.appendChild(dl);
   envSummary.appendChild(el('p', 'muted small',
@@ -156,6 +158,8 @@ function renderDetect() {
   env.pathEntries.forEach((entry, i) => {
     pathList.appendChild(listRow(fmt(i + 1) + '. ' + entry, '', '', ''));
   });
+  if (env.pathTruncated) pathList.appendChild(el('p', 'muted small',
+    'Showing first ' + fmt(env.pathEntries.length) + ' of ' + fmt(env.pathTotal) + ' PATH entries (list truncated).'));
 }
 
 async function loadProfile() {
@@ -339,7 +343,8 @@ async function loadHistory() {
         fmt(s.total) + ' entries · ' + fmt(s.unique) + ' unique commands · ' +
         fmt(s.distinctCommands) + ' distinct programs · average length ' +
         Number(s.averageLength).toLocaleString('en-US') + ' characters · longest ' +
-        fmt(s.longestLength) + ' characters · file size ' + fmt(report.size) + ' bytes'));
+        fmt(s.longestLength) + ' characters · file size ' + fmt(report.size) + ' bytes' +
+        (s.truncated ? ' · statistics truncated to the first ' + fmt(s.totalLines) + ' lines scanned' : '')));
       const max = s.top.length ? s.top[0].count : 1;
       for (const item of s.top) {
         const row = el('div', 'bar-row');
@@ -540,3 +545,18 @@ $('githubBtn').addEventListener('click', () => api.openGithub());
 init().catch(error => {
   toast('TerminalForge could not load: ' + (error && error.message ? error.message : 'unknown error'));
 });
+
+/* Back/close law (2026-12-17): report unsaved/running state to the
+   main process, which asks Stay/Exit before the window closes. */
+window.__arjCloseState = () => {
+  const details = [];
+  if (['envName', 'envValue', 'aliasName', 'aliasCommand'].some(id => $(id).value.trim()))
+    details.push('Unsaved alias or environment-line text will be lost.');
+  if (pendingPlan || !$('modalWrap').hidden)
+    details.push('A previewed change has not been applied; exiting discards that preview and writes nothing.');
+  if ($('optMotion').checked !== !!settings.reducedMotion ||
+      $('optProfile').value !== settings.defaultProfile ||
+      Number($('fontSize').value) !== Number(settings.fontSize))
+    details.push('Settings changes have not been saved.');
+  return { dirty: details.length > 0, running: false, detail: details.join(' ') };
+};

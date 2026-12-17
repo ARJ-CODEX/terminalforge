@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.1 — December 17, 2026
+
+- Similar-bug audit hardening: process-group runner with exit-settle and group kill, serialized profile/history applies, full-file read-back SHA-256 verification, relative PATH entries ignored, and unique settings temporary files.
+- Permanent-test audit: history/PATH/environment/shell-list caps now report when a list is truncated instead of silently sampling.
+
+- Back/close law: closing the window now asks Stay/Exit first (Stay is the default), with stronger wording naming anything unsaved or still running (unsaved alias or environment-line text, or a previewed change that has not been applied). Cleanup runs only after Exit is confirmed, leaving no zombie or orphaned processes.
+- Internal navigation stays immediate unless unsaved data or a running operation would be affected.
+- Guide updated in the app and in GUIDE.md. Native Linux AppImage and `.deb` rebuilt, unsigned, with SHA256SUMS.
+
+
 ## 1.0.0 — December 16, 2026
 
 Initial release by A.R.J.

@@ -1,6 +1,6 @@
 # TerminalForge Guide
 
-Complete user guide for TerminalForge 1.0.0 by A.R.J. The same guide is available inside the app (Guide view).
+Complete user guide for TerminalForge 1.0.1 by A.R.J. The same guide is available inside the app (Guide view).
 
 ## What TerminalForge does
 
@@ -60,7 +60,7 @@ A shell or terminal shows as not found: it may be installed outside PATH; Termin
 
 ## Platform notes
 
-TerminalForge 1.0.0 is a native Linux application distributed as an AppImage and a .deb package for x86-64. The packages are unsigned; verify the SHA256SUMS file that accompanies the release before installing. Dates and numbers are always shown in en-US format. Reduced motion can be enabled in Settings and is also honoured from your system preference.
+TerminalForge 1.0.1 is a native Linux application distributed as an AppImage and a .deb package for x86-64. The packages are unsigned; verify the SHA256SUMS file that accompanies the release before installing. Dates and numbers are always shown in en-US format. Reduced motion can be enabled in Settings and is also honoured from your system preference.
 
 ## Pro and Support
 
@@ -71,3 +71,7 @@ This release is fully usable. A Pro tier and sponsorship path are planned archit
 Every change writes a backup next to the original file, named like `.bashrc.terminalforge-backup-20261216-143005`. To undo a change, copy that backup back over the profile or history file in your file manager, or in a terminal with `cp ~/.bashrc.terminalforge-backup-20261216-143005 ~/.bashrc` (adjust the timestamp to your backup). Open a new terminal afterwards so the restored settings take effect.
 
 Owner and author: A.R.J — https://github.com/ARJ-CODEX
+
+## Closing the app
+
+Closing TerminalForge always asks first: choose Stay to keep using the app, or Exit to close it. If something could be lost or interrupted — for example unsaved alias or environment-line text, or a previewed change that has not been applied — the dialog says exactly what will happen before you decide. Stay is the safe default. Cleanup runs only after you confirm Exit, so no helper processes, timers, or half-finished operations are left behind. Moving between views inside the app stays immediate unless unsaved data or a running operation would be affected.

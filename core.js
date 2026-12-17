@@ -230,7 +230,8 @@ function topWord(command) {
 
 function historyStats(text, topN) {
   const limit = Math.min(Math.max(Number(topN) || 15, 1), 50);
-  const lines = String(text || '').split('\n').slice(0, MAX_HISTORY_LINES);
+  const allLines = String(text || '').split('\n');
+  const lines = allLines.slice(0, MAX_HISTORY_LINES);
   const counts = new Map();
   const unique = new Set();
   let total = 0;
@@ -251,6 +252,8 @@ function historyStats(text, topN) {
     .sort((a, b) => b.count - a.count || a.command.localeCompare(b.command, 'en-US'))
     .slice(0, limit);
   return {
+    truncated: allLines.length > MAX_HISTORY_LINES,
+    totalLines: allLines.length,
     total,
     unique: unique.size,
     distinctCommands: counts.size,
@@ -267,25 +270,32 @@ function environmentSummary(env) {
   const shown = [];
   for (const key of ENV_ALLOWLIST) {
     if (typeof source[key] === 'string' && source[key] !== '') {
-      shown.push({ name: key, value: source[key].slice(0, 300) });
+      shown.push({ name: key, value: source[key].slice(0, 300),
+        truncated: source[key].length > 300 });
     }
   }
-  const pathEntries = typeof source.PATH === 'string'
-    ? source.PATH.split(':').filter(Boolean).slice(0, 64) : [];
+  const allPathEntries = typeof source.PATH === 'string'
+    ? source.PATH.split(':').filter(Boolean) : [];
+  const pathEntries = allPathEntries.slice(0, 64);
   let secretCount = 0;
   let total = 0;
   for (const key of Object.keys(source)) {
     total++;
     if (SECRET_KEY_RE.test(key)) secretCount++;
   }
-  return { shown, pathEntries, totalVariables: total, hiddenSecretLike: secretCount };
+  return { shown, pathEntries, pathTruncated: allPathEntries.length > 64,
+    pathTotal: allPathEntries.length,
+    totalVariables: total, hiddenSecretLike: secretCount };
 }
 
 function parseEtcShells(text) {
-  return String(text || '').split('\n')
+  return parseEtcShellsMeta(text).shells;
+}
+function parseEtcShellsMeta(text) {
+  const all = String(text || '').split('\n')
     .map(l => l.trim())
-    .filter(l => l && !l.startsWith('#') && l.startsWith('/') && !hasControl(l))
-    .slice(0, 64);
+    .filter(l => l && !l.startsWith('#') && l.startsWith('/') && !hasControl(l));
+  return { shells: all.slice(0, 64), truncated: all.length > 64, total: all.length };
 }
 
 const PROMPT_PRESETS = [
@@ -364,6 +374,6 @@ module.exports = {
   hasControl, validateAliasName, validateAliasCommand, validateEnvName,
   validateEnvValue, shellSingleQuote, aliasLine, envLine, parseAliases,
   parseEnvLines, planProfileEdit, historyCommand, topWord, historyStats,
-  environmentSummary, parseEtcShells, validateSettings, validateCopyText,
+  environmentSummary, parseEtcShells, parseEtcShellsMeta, validateSettings, validateCopyText,
   formatNumber,
 };

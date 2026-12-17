@@ -1,3 +1,18 @@
+# TerminalForge 1.0.1 — Release Notes
+
+Release date: December 17, 2026
+
+Permanent-test audit: history/PATH/environment/shell-list caps now report when a list is truncated instead of silently sampling.
+Owner and author: A.R.J
+
+Back/close law update: closing the window now asks Stay/Exit first (Stay is the default), with stronger wording naming anything unsaved or still running (unsaved alias or environment-line text, or a previewed change that has not been applied). Cleanup runs only after Exit is confirmed, so no zombie or orphaned processes are left behind. Internal navigation stays immediate unless unsaved data or a running operation would be affected.
+
+Assets: `TerminalForge-1.0.1-linux-x86_64.AppImage`, `TerminalForge-1.0.1-linux-amd64.deb`, and `SHA256SUMS`. Builds are **unsigned**; verify the checksums before running. Existing settings and user data are preserved.
+
+Similar-bug audit hardening: detection commands run in their own process group and are group-killed on timeout/quit (no pipe-holding grandchild can hang or outlive detection), profile/history applies are serialized so concurrent applies cannot overwrite each other, every write is verified by full read-back hash, tool lookup ignores relative PATH entries, and settings saves use unique temporary files.
+
+---
+
 # TerminalForge 1.0.0 — Release Notes
 
 Release date: December 16, 2026

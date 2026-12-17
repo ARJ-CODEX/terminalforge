@@ -11,19 +11,123 @@ const fsp = require('fs/promises');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
-const { execFile } = require('child_process');
 const core = require('./core');
 
 const children = new Set();
+let applying = false; // one profile/history mutation at a time
 const plans = new Map();
 const PLAN_TTL_MS = 5 * 60 * 1000;
 
-function killAllChildren() {
-  for (const child of children) {
-    try { child.kill('SIGKILL'); } catch { /* already gone */ }
+/* Process runner (GameBoostForge similar-bug audit, 2026-12-17).
+   A wrapper that settles only on 'close' hangs forever when a grandchild
+   inherits the stdout/stderr pipes, and killing only the direct child
+   orphans that grandchild. This runner spawns the child in its own
+   process group, settles on 'exit' after a short pipe-drain grace (or on
+   'close', whichever comes first), group-kills any pipe-holding
+   grandchild, and on timeout escalates SIGTERM -> SIGKILL to the whole
+   group and always settles. */
+function killProcessGroup(child, signal) {
+  if (!child) return false;
+  if (child.pid != null) {
+    try { process.kill(-child.pid, signal); return true; } catch {}
   }
-  children.clear();
+  try { return child.kill(signal); } catch { return false; }
+}
+function runProcess(cmd, args, opts = {}) {
+  const { spawn } = require('child_process');
+  const timeoutMs = opts.timeoutMs == null ? 30000 : opts.timeoutMs;
+  const maxBuffer = opts.maxBuffer || 4_000_000;
+  return new Promise(resolve => {
+    let out = '', err = '', done = false, timedOut = false;
+    let exitCode = null, exitSignal = null, spawnError = null;
+    let child = null;
+    const timers = [];
+    const later = (ms, fn) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
+    function settle() {
+      if (done) return; done = true;
+      for (const t of timers) clearTimeout(t);
+      if (child) {
+        try { if (child.stdout) child.stdout.destroy(); } catch {}
+        try { if (child.stderr) child.stderr.destroy(); } catch {}
+      }
+      if (opts.onSettle && child) { try { opts.onSettle(child); } catch {} }
+      resolve({ code: spawnError ? -1 : (exitCode == null ? -1 : exitCode),
+        signal: exitSignal, out, err: spawnError || err, timedOut,
+        maxBufferExceeded: !!settle.maxBufferExceeded });
+    }
+    try {
+      child = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'],
+        shell: false, detached: true, env: opts.env || process.env,
+        windowsHide: true });
+    } catch (e) { spawnError = String(e && e.message || e); return settle(); }
+    if (opts.onSpawn) { try { opts.onSpawn(child); } catch {} }
+    if (child.stdout) child.stdout.on('data', d => {
+      if (opts.onStdout) { try { opts.onStdout(d); } catch {} }
+      else if (out.length < maxBuffer) out += d;
+      if (!opts.onStdout && out.length >= maxBuffer && !settle.maxBufferExceeded) {
+        settle.maxBufferExceeded = true;
+        killProcessGroup(child, 'SIGTERM');
+        later(500, () => killProcessGroup(child, 'SIGKILL'));
+        later(1200, settle);
+      }
+    });
+    if (child.stderr) child.stderr.on('data', d => {
+      const text = d.toString();
+      if (err.length < 400_000) err += text;
+      if (opts.onStderr) { try { opts.onStderr(text); } catch {} }
+    });
+    child.on('error', e => { spawnError = String(e && e.message || e); settle(); });
+    child.on('exit', (code, signal) => {
+      exitCode = code; exitSignal = signal;
+      /* 'close' normally follows at once (pipes drained). If it does not,
+         a grandchild is holding the pipes: kill the whole group so it is
+         not orphaned, then settle without waiting for 'close'. */
+      later(200, () => {
+        killProcessGroup(child, 'SIGTERM');
+        later(300, () => { killProcessGroup(child, 'SIGKILL'); settle(); });
+      });
+    });
+    child.on('close', (code, signal) => {
+      if (exitCode == null) exitCode = code;
+      if (!exitSignal) exitSignal = signal;
+      settle();
+    });
+    if (timeoutMs > 0) {
+      later(timeoutMs, () => {
+        timedOut = true;
+        killProcessGroup(child, 'SIGTERM');
+        later(700, () => killProcessGroup(child, 'SIGKILL'));
+        later(1600, settle); // never hang, even if exit never arrives
+      });
+    }
+  });
+}
+/* Bounded group kill for quit paths: SIGTERM every group, wait briefly,
+   SIGKILL survivors, wait briefly again. Always resolves. */
+async function killGroupsAndWait(children, { termMs = 700, killMs = 500 } = {}) {
+  const list = [...children].filter(c => c && c.exitCode == null && !c.__arjExited);
+  if (!list.length) return;
+  const exited = list.map(c => new Promise(res => {
+    if (c.exitCode != null) return res();
+    const done = () => { c.__arjExited = true; res(); };
+    c.once('exit', done); c.once('error', done);
+  }));
+  for (const c of list) killProcessGroup(c, 'SIGTERM');
+  await Promise.race([Promise.all(exited), new Promise(r => setTimeout(r, termMs))]);
+  const survivors = list.filter(c => !c.__arjExited && c.exitCode == null);
+  for (const c of survivors) killProcessGroup(c, 'SIGKILL');
+  if (survivors.length) {
+    await Promise.race([Promise.all(exited), new Promise(r => setTimeout(r, killMs))]);
+  }
+}
+
+/* Bounded quit cleanup: group SIGTERM, wait, group SIGKILL survivors.
+   Returns a promise the back-law close guard awaits; never hangs. */
+async function killAllChildren() {
   plans.clear();
+  const list = [...children];
+  await killGroupsAndWait(list);
+  children.clear();
 }
 
 function homeDir() {
@@ -137,10 +241,22 @@ function takePlan(token, kind) {
   return { ok: true, plan };
 }
 
+/* Read back the WHOLE written file and compare its hash with the intended
+   content (never a first-line/first-bytes sample). */
+async function verifyWritten(home, name, allowlist, expectedText) {
+  const resolved = await resolveHomeFile(home, name, allowlist);
+  if (!resolved.ok || !resolved.exists) return false;
+  try {
+    const text = await fsp.readFile(resolved.path, 'utf8');
+    return crypto.createHash('sha256').update(text).digest('hex') ===
+      crypto.createHash('sha256').update(expectedText).digest('hex');
+  } catch { return false; }
+}
+
 /* ---- Detection (read-only) ---- */
 
 function findOnPath(name, pathValue) {
-  const dirs = String(pathValue || '').split(':').filter(Boolean);
+  const dirs = String(pathValue || '').split(':').filter(d => path.isAbsolute(d));
   for (const extra of ['/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin', '/snap/bin']) {
     if (!dirs.includes(extra)) dirs.push(extra);
   }
@@ -158,26 +274,13 @@ function findOnPath(name, pathValue) {
 }
 
 function runVersion(executable, args) {
-  return new Promise(resolve => {
-    let done = false;
-    const child = execFile(executable, args, {
-      timeout: 2000, maxBuffer: 64 * 1024, windowsHide: true,
-      env: { PATH: process.env.PATH || '/usr/bin:/bin', LANG: 'C', LC_ALL: 'C' },
-    }, (error, stdout, stderr) => {
-      if (done) return;
-      done = true;
-      children.delete(child);
-      const text = String(stdout || stderr || '').split('\n').map(s => s.trim()).filter(Boolean)[0] || '';
-      resolve(text.slice(0, 160));
-    });
-    children.add(child);
-    child.on('error', () => {
-      if (done) return;
-      done = true;
-      children.delete(child);
-      resolve('');
-    });
-  });
+  return runProcess(executable, args, {
+    timeoutMs: 2000, maxBuffer: 64 * 1024,
+    env: { PATH: process.env.PATH || '/usr/bin:/bin', LANG: 'C', LC_ALL: 'C' },
+    onSpawn: child => children.add(child),
+    onSettle: child => children.delete(child),
+  }).then(r => String(r.out || r.err || '').split('\n')
+    .map(x => x.trim()).filter(Boolean)[0]?.slice(0, 160) || '');
 }
 
 async function detect(home) {
@@ -198,9 +301,10 @@ async function detect(home) {
     if (found && term.versionArgs) version = await runVersion(found, term.versionArgs);
     terminals.push({ name: term.name, label: term.label, path: found, installed: !!found, version });
   }
-  let etcShells = [];
+  let etcShells = [], etcShellsTruncated = false, etcShellsTotal = 0;
   try {
-    etcShells = core.parseEtcShells(await fsp.readFile('/etc/shells', 'utf8'));
+    const meta = core.parseEtcShellsMeta(await fsp.readFile('/etc/shells', 'utf8'));
+    etcShells = meta.shells; etcShellsTruncated = meta.truncated; etcShellsTotal = meta.total;
   } catch { etcShells = []; }
   const profiles = [];
   for (const name of core.PROFILE_FILES) {
@@ -224,7 +328,7 @@ async function detect(home) {
   }
   return {
     home, currentShell: process.env.SHELL || '', currentTerm: process.env.TERM || '',
-    shells, terminals, etcShells, profiles, histories,
+    shells, terminals, etcShells, etcShellsTruncated, etcShellsTotal, profiles, histories,
     environment: core.environmentSummary(process.env),
   };
 }
@@ -272,6 +376,12 @@ async function applyEdit(home, input) {
   if (input.confirm !== 'APPLY') {
     return { ok: false, error: 'Type APPLY exactly to confirm this change.' };
   }
+  if (applying) return { ok: false, error: 'Another change is being applied. Wait for it to finish, then confirm again (your preview is kept).' };
+  applying = true;
+  try { return await applyEditInner(home, input); }
+  finally { applying = false; }
+}
+async function applyEditInner(home, input) {
   const taken = takePlan(input.token, 'profile-edit');
   if (!taken.ok) return taken;
   const plan = taken.plan;
@@ -286,7 +396,12 @@ async function applyEdit(home, input) {
   let backupPath = '';
   if (read.exists) backupPath = await writeBackup(resolved.path, read.text);
   await atomicWrite(resolved.path, plan.newText, read.mode);
-  return { ok: true, file: plan.file, backupPath, created: !read.exists };
+  const verified = await verifyWritten(home, plan.file, core.PROFILE_FILES, plan.newText);
+  if (!verified) {
+    return { ok: false, backupPath, error: plan.file +
+      ' was written but read-back verification failed; check the file and its backup before relying on it.' };
+  }
+  return { ok: true, file: plan.file, backupPath, created: !read.exists, verified: true };
 }
 
 /* ---- History ---- */
@@ -327,6 +442,12 @@ async function applyClearHistory(home, input) {
   if (input.confirm !== 'CLEAR HISTORY') {
     return { ok: false, error: 'Type CLEAR HISTORY exactly to confirm.' };
   }
+  if (applying) return { ok: false, error: 'Another change is being applied. Wait for it to finish, then confirm again (your preview is kept).' };
+  applying = true;
+  try { return await applyClearHistoryInner(home, input); }
+  finally { applying = false; }
+}
+async function applyClearHistoryInner(home, input) {
   const taken = takePlan(input.token, 'clear-history');
   if (!taken.ok) return taken;
   const plan = taken.plan;
@@ -341,11 +462,17 @@ async function applyClearHistory(home, input) {
   if (!resolved.ok) return resolved;
   const backupPath = await writeBackup(resolved.path, read.text);
   await atomicWrite(resolved.path, '', read.mode);
-  return { ok: true, file: plan.file, backupPath };
+  const verified = await verifyWritten(home, plan.file, core.HISTORY_FILES, '');
+  if (!verified) {
+    return { ok: false, backupPath, error: plan.file +
+      ' was emptied but read-back verification failed; check the file and its backup.' };
+  }
+  return { ok: true, file: plan.file, backupPath, verified: true };
 }
 
 module.exports = {
   detect, viewProfile, planEdit, applyEdit, historyReport,
   planClearHistory, applyClearHistory, killAllChildren, homeDir,
-  resolveHomeFile, findOnPath, _plans: plans, _children: children,
+  resolveHomeFile, findOnPath, runProcess, killProcessGroup, verifyWritten,
+  _plans: plans, _children: children,
 };
