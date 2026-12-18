@@ -195,7 +195,7 @@ test('static: English UI, guide, docs and license present', () => {
   assert.ok(read('guide.js').includes('Troubleshooting'));
   assert.ok(read('index.html').includes('Pro &amp; Support'));
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.version, '1.0.1');
+  assert.equal(pkg.version, '1.0.2');
   assert.equal(pkg.author, 'A.R.J');
   const targets = pkg.build.linux.target.map(t => t.target);
   assert.deepEqual(targets.sort(), ['AppImage', 'deb']);

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.2 — 2026-12-18
+
+- Scrollability fix (2026-12-18 audit): the fixed-height navigation
+  drawer now scrolls internally (`overflow-y:auto`), so navigation
+  items below the window height are reachable at short window heights
+  and larger font sizes instead of being clipped with no scroller.
+- Confirmation modal scroll fix: the modal now caps its height at
+  88vh and scrolls internally (`max-height:88vh;overflow-y:auto`), so a
+  tall confirmation dialog no longer clips its buttons off-screen.
+- Unsigned Linux x86_64 AppImage and .deb; verify the SHA-256 checksums.
+
 ## 1.0.1 — December 17, 2026
 
 - Similar-bug audit hardening: process-group runner with exit-settle and group kill, serialized profile/history applies, full-file read-back SHA-256 verification, relative PATH entries ignored, and unique settings temporary files.

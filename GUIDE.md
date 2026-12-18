@@ -1,6 +1,6 @@
 # TerminalForge Guide
 
-Complete user guide for TerminalForge 1.0.1 by A.R.J. The same guide is available inside the app (Guide view).
+Complete user guide for TerminalForge 1.0.2 by A.R.J. The same guide is available inside the app (Guide view).
 
 ## What TerminalForge does
 
@@ -60,7 +60,7 @@ A shell or terminal shows as not found: it may be installed outside PATH; Termin
 
 ## Platform notes
 
-TerminalForge 1.0.1 is a native Linux application distributed as an AppImage and a .deb package for x86-64. The packages are unsigned; verify the SHA256SUMS file that accompanies the release before installing. Dates and numbers are always shown in en-US format. Reduced motion can be enabled in Settings and is also honoured from your system preference.
+TerminalForge 1.0.2 is a native Linux application distributed as an AppImage and a .deb package for x86-64. The packages are unsigned; verify the SHA256SUMS file that accompanies the release before installing. Dates and numbers are always shown in en-US format. Reduced motion can be enabled in Settings and is also honoured from your system preference.
 
 ## Pro and Support
 

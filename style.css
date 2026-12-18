@@ -170,3 +170,12 @@ pre.code.wrap{white-space:pre-wrap;overflow-wrap:anywhere}
 input[type=range]{accent-color:var(--gold);min-height:44px}
 .modal .code{max-height:220px}
 @media(max-width:560px){.bar-row{grid-template-columns:minmax(70px,110px) 1fr minmax(52px,auto)}}
+
+/* Scrollability audit 2026-12-18: the fixed-height drawer had no
+   overflow-y, so nav items below the window height were unreachable
+   (no scroller). Let the drawer scroll internally. */
+.drawer{overflow-y:auto}
+/* Same audit: the modal had no max-height/overflow, so a tall
+   dialog was clipped above and below the window with no way to
+   reach its buttons. Cap it and scroll internally. */
+.modal{max-height:88vh;overflow-y:auto}

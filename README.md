@@ -55,12 +55,12 @@ preview, a typed confirmation, and a timestamped backup written first.
 
 ## Install
 
-TerminalForge 1.0.1 is distributed for Linux x86-64 as an AppImage and a
+TerminalForge 1.0.2 is distributed for Linux x86-64 as an AppImage and a
 `.deb` package. The packages are **unsigned**; verify them against the
 accompanying `SHA256SUMS` file before installing.
 
-- AppImage: `chmod +x TerminalForge-1.0.1-linux-x86_64.AppImage`, then run it.
-- Debian/Ubuntu: `sudo apt install ./TerminalForge-1.0.1-linux-amd64.deb`.
+- AppImage: `chmod +x TerminalForge-1.0.2-linux-x86_64.AppImage`, then run it.
+- Debian/Ubuntu: `sudo apt install ./TerminalForge-1.0.2-linux-amd64.deb`.
 
 ## Documentation
 
@@ -76,9 +76,9 @@ Owner and author: A.R.J — https://github.com/ARJ-CODEX
 
 ## Download
 
-TerminalForge 1.0.1 for Linux x86-64 (AppImage and `.deb`, unsigned) is published by
+TerminalForge 1.0.2 for Linux x86-64 (AppImage and `.deb`, unsigned) is published by
 A.R.J at https://github.com/ARJ-CODEX/terminalforge/releases — download the
-`TerminalForge-1.0.1-linux-x86_64.AppImage` or `TerminalForge-1.0.1-linux-amd64.deb` asset
+`TerminalForge-1.0.2-linux-x86_64.AppImage` or `TerminalForge-1.0.2-linux-amd64.deb` asset
 and verify it against the release `SHA256SUMS` file before running.
 
 ## Closing the app
